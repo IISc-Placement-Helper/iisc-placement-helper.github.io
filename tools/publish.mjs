@@ -4,7 +4,8 @@
 //   encrypted; nothing is written unless it exits 0. Generic leak checks run here as well.
 // Key: --key, else .batch-key in the repo root (git-ignored; created on first run, --new-key rotates).
 // Output: feed.enc.json in the repo root (git-ignored), which `npx serve` serves for local testing.
-// --upload [--repo owner/name]: replace the `feed` release asset and re-run the Pages and Azure workflows (GitHub
+// --upload [--repo owner/name] [--no-wait]: replace the `feed` release asset, re-run the Pages and Azure workflows, then wait
+//   until the Pages run succeeds (re-running it on failure) and --site serves the new feed (GitHub
 //   REST API; token from GITHUB_TOKEN or the git credential helper; see tools/release.mjs).
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, unlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -72,9 +73,23 @@ if (flag('upload')) {
     const gh = github(ROOT, opt('repo'));
     await gh.replaceAsset('feed', 'feed.enc.json', { name: 'Encrypted feed', body: 'AES-GCM ciphertext of the batch feed; the key is only in the shared link.' },
       readFileSync(out), 'application/json');
+    const since = Date.now();
     await gh.dispatch('pages.yml');
     await gh.dispatch('swa.yml'); // the Azure copy of the site carries the feed too (skipped until it is set up)
     console.log(`Uploaded to ${gh.repo}; the Pages workflow is deploying it.`);
+    // "Uploaded" is not "live": the site changes only when the Pages run succeeds (it failed silently on 25-26 Nov 2026).
+    // Wait for that run, re-run it if it fails, then check that the site really serves this feed. --no-wait skips this.
+    if (!flag('no-wait') && /^https:/.test(site)) {
+      const result = await gh.waitRun('pages.yml', since, { log: m => console.log('  ' + m) });
+      if (result !== 'success') die(`NOT LIVE: the Pages run ended "${result}"; see https://github.com/${gh.repo}/actions`);
+      let live;
+      for (let i = 0; i < 30 && live !== file.updated; i++) {
+        if (i) await new Promise(r => setTimeout(r, 10000));
+        try { live = (await (await fetch(`${site}/feed.enc.json?v=${Date.now()}`, { cache: 'no-store' })).json()).updated; } catch { live = undefined; }
+      }
+      if (live !== file.updated) die(`NOT LIVE: the Pages run succeeded but ${site} still serves the feed updated ${live}`);
+      console.log(`Live: ${site} serves the feed updated ${live}.`);
+    }
   } catch (e) { die(e.message); }
 }
 console.log('Batch link: ' + site + '/#k=' + key);

@@ -24,5 +24,24 @@ export function github(root, repoOpt) {
         { method: 'POST', headers: { 'Content-Type': type }, body: bytes });
     },
     dispatch: workflow => api(`/actions/workflows/${workflow}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: 'main' }) }),
+    // Waits for the newest run of `workflow` started at or after `since` to finish; a failed run has its failed jobs
+    // re-run up to `retries` times. Resolves to the run's final conclusion ('success', 'failure', ...), or 'timeout'.
+    async waitRun(workflow, since, { retries = 2, timeoutMs = 600000, log = () => {} } = {}) {
+      const end = Date.now() + timeoutMs, sleep = ms => new Promise(r => setTimeout(r, ms));
+      let run;
+      while (Date.now() < end) {
+        const list = await api(`/actions/workflows/${workflow}/runs?branch=main&per_page=5`);
+        run = (list?.workflow_runs || []).find(r => Date.parse(r.created_at) >= since - 10000);
+        if (run?.status === 'completed') {
+          if (run.conclusion === 'success' || retries-- <= 0) return run.conclusion;
+          log(`${workflow} run ${run.id} ended "${run.conclusion}"; re-running its failed jobs`);
+          await api(`/actions/runs/${run.id}/rerun-failed-jobs`, { method: 'POST' });
+          await sleep(15000);
+          continue;
+        }
+        await sleep(10000);
+      }
+      return 'timeout';
+    },
   };
 }
