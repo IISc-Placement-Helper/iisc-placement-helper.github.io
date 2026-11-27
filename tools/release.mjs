@@ -31,7 +31,7 @@ export function github(root, repoOpt) {
       let run;
       while (Date.now() < end) {
         const list = await api(`/actions/workflows/${workflow}/runs?branch=main&per_page=5`);
-        run = (list?.workflow_runs || []).find(r => Date.parse(r.created_at) >= since - 10000);
+        run = (list?.workflow_runs || []).find(r => r.event === 'workflow_dispatch' && Date.parse(r.created_at) >= since - 10000);
         if (run?.status === 'completed') {
           if (run.conclusion === 'success' || retries-- <= 0) return run.conclusion;
           log(`${workflow} run ${run.id} ended "${run.conclusion}"; re-running its failed jobs`);
