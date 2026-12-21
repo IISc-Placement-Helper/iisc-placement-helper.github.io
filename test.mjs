@@ -813,3 +813,12 @@ test('real feed (HQ_FEED, local only)', { skip: !process.env.HQ_FEED && 'set HQ_
   assert.deepEqual(await A.openFeed(key, enc), f);
   console.log(`  real feed: ${f.companies.length} entries, ${evs.length} events, ${jds.length} JDs, ${docs.length} JD texts, ${(JSON.stringify(enc).length / 1024).toFixed(0)} KB encrypted; top match ${top[0].label} ${top[0].pct}%`);
 });
+
+test('placedCards: only selections, and a key that changes only with a new selection', () => {
+  const card = (key, code) => ({ key, company: key, roles: [], outcome: { code, label: code } });
+  const a = A.placedCards([card('beta', 'selected'), card('gamma', 'not_selected'), card('alpha', 'selected'), card('delta', 'upcoming')]);
+  assert.deepEqual(a.won.map(c => c.key), ['beta', 'alpha']);
+  assert.equal(a.key, 'alpha|beta');
+  assert.deepEqual(A.placedCards([card('x', 'waitlisted')]), { won: [], key: '' });
+  assert.deepEqual(A.placedCards(undefined), { won: [], key: '' });
+});

@@ -372,6 +372,46 @@ function stDraw() {
   $('#nav button[data-v=status]').setAttribute('aria-label', n ? `My status, ${n} new` : 'My status');
   try { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch { /* no app badge */ }
   if (FEED && (VIEW === 'status' || VIEW === 'home')) V[VIEW]();
+  stCongrats();
+}
+
+// Congratulates a student once when their own entries first show a selection (and again only for a new one).
+// The entries are this account's own; nothing is sent anywhere. Confetti is skipped under reduced motion.
+function stCongrats() {
+  const d = stGet().data;
+  if (!FEED || !ME || !ME.ok || NEEDCODE || !d || document.querySelector('dialog.cg')) return;
+  const { won, key } = C.placedCards(C.statusCards(d, FEED.companies, Date.now()));
+  if (!won.length || ls('cg:' + MEH) === key) return;
+  ls('cg:' + MEH, key);
+  const what = won.map(c => `<b>${esc(c.company)}</b>${c.roles.length ? ' (' + esc(c.roles.join(', ')) + ')' : ''}`).join(' and ');
+  const dlg = document.createElement('dialog');
+  dlg.className = 'cg';
+  dlg.setAttribute('aria-labelledby', 'cg-h');
+  dlg.innerHTML = `<canvas aria-hidden="true"></canvas><div class="cgb"><p class="cgk">Placed</p><h2 id="cg-h">Congratulations!</h2>
+    <p>You have been selected by ${what}.</p><p class="mu">All the best for what comes next. Check the offer details in the OCCaP mail.</p>
+    <form method="dialog"><button class="pri" autofocus>Thank you</button></form></div>`;
+  document.body.append(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.showModal();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) confetti(dlg.querySelector('canvas'));
+}
+function confetti(cv) {
+  const x = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr; x.scale(dpr, dpr);
+  const cs = getComputedStyle(document.documentElement), col = ['--acc', '--ok', '--iv', '--dl', '--ts'].map(v => cs.getPropertyValue(v).trim() || '#1957c2');
+  const P = Array.from({ length: 150 }, (_, i) => ({ x: W / 2 + (Math.random() - .5) * W * .3, y: H * .35, vx: (Math.random() - .5) * 9, vy: -4 - Math.random() * 9,
+    s: 5 + Math.random() * 6, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3, c: col[i % col.length] }));
+  const t0 = performance.now();
+  (function f(t) {
+    const k = (t - t0) / 3200;
+    if (k >= 1 || !cv.isConnected) { x.clearRect(0, 0, W, H); return; }
+    x.clearRect(0, 0, W, H); x.globalAlpha = Math.min(1, 3 * (1 - k));
+    for (const p of P) {
+      p.vy += .22; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore();
+    }
+    requestAnimationFrame(f);
+  })(t0);
 }
 
 const TONE = { upcoming: 'up', waitlisted: 'wait', selected: 'ok', not_selected: 'no', not_shortlisted: 'no', withdrawn: 'no', awaiting: '' };

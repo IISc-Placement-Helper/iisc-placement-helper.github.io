@@ -672,3 +672,9 @@ export function statusCards(data, feedCos, now = Date.now()) {
   const soon = c => c.next ? c.next.ms : Infinity;
   return cards.sort((a, b) => b.upcoming - a.upcoming || (a.upcoming ? soon(a) - soon(b) : b.recent - a.recent) || (a.company < b.company ? -1 : 1));
 }
+// The selections in a student's own status cards, for a one-time congratulation. `key` changes only when a new
+// selection appears, so the message is shown once per selection and not on every visit.
+export function placedCards(cards) {
+  const won = (cards || []).filter(c => c.outcome && c.outcome.code === 'selected');
+  return { won, key: won.map(c => c.key).sort().join('|') };
+}
