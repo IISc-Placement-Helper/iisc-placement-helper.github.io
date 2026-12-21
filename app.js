@@ -372,18 +372,20 @@ function stDraw() {
   $('#nav button[data-v=status]').setAttribute('aria-label', n ? `My status, ${n} new` : 'My status');
   try { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch { /* no app badge */ }
   if (FEED && (VIEW === 'status' || VIEW === 'home')) V[VIEW]();
-  stCongrats();
+  congrats();
 }
 
-// Congratulates a student once when their own entries first show a selection (and again only for a new one).
-// The entries are this account's own; nothing is sent anywhere. Confetti is skipped under reduced motion.
-function stCongrats() {
-  const d = stGet().data;
-  if (!FEED || !ME || !ME.ok || NEEDCODE || !d || document.querySelector('dialog.cg')) return;
-  const { won, key } = C.placedCards(C.statusCards(d, FEED.companies, Date.now()));
-  if (!won.length || ls('cg:' + MEH) === key) return;
-  ls('cg:' + MEH, key);
-  const what = won.map(c => `<b>${esc(c.company)}</b>${c.roles.length ? ' (' + esc(c.roles.join(', ')) + ')' : ''}`).join(' and ');
+// A one-time congratulation on this device for each new win: a role the student marks "Offer" in their own tracker
+// (works on every address, no sign-in), or a selection in My status (their own OCCaP entries, when signed in).
+// Everything stays on the device; confetti is skipped under reduced motion.
+function congrats() {
+  if (!FEED || document.querySelector('dialog.cg')) return;
+  const d = ME && ME.ok && !NEEDCODE ? stGet().data : null;
+  const st = d ? C.placedCards(C.statusCards(d, FEED.companies, Date.now())).won.map(c => ({ id: 'st:' + c.key, company: c.company, roles: c.roles })) : [];
+  const { fresh, ids } = C.newWins(C.offerWins(FEED.companies, S.apps).concat(st), (ls('cg') || '').split('|').filter(Boolean));
+  if (!fresh.length) return;
+  ls('cg', ids.join('|'));
+  const what = fresh.map(w => `<b>${esc(w.company)}</b>${w.roles.length ? ' (' + esc(w.roles.join(', ')) + ')' : ''}`).join(' and ');
   const dlg = document.createElement('dialog');
   dlg.className = 'cg';
   dlg.setAttribute('aria-labelledby', 'cg-h');
@@ -392,7 +394,7 @@ function stCongrats() {
     <form method="dialog"><button class="pri" autofocus>Thank you</button></form></div>`;
   document.body.append(dlg);
   dlg.addEventListener('close', () => dlg.remove());
-  dlg.showModal();
+  try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) confetti(dlg.querySelector('canvas'));
 }
 function confetti(cv) {
@@ -459,7 +461,7 @@ V.status = () => {
   $('#v-status').innerHTML = h;
 };
 
-function draw() { if (FEED) V[VIEW](); }
+function draw() { if (FEED) { V[VIEW](); congrats(); } }
 function show(v) {
   if (!FEED) return; // locked: no views without the feed
   VIEW = VIEWS.includes(v) ? v : 'home';
@@ -630,6 +632,7 @@ document.addEventListener('change', e => {
     setRec('apps', t.dataset.k, { [t.dataset.f]: t.value });
     const d = t.closest('details.co');
     if (d && t.dataset.f === 'status') d.querySelector('summary').innerHTML = coSum(BY[d.dataset.slug]);
+    if (t.dataset.f === 'status' && t.value === 'offer') congrats();
     return;
   }
   if (t.dataset.dsa) {
@@ -708,6 +711,7 @@ async function unlock() {
   else if (S.seen.feedUpdated !== file.updated && !(CHANGES = C.feedChanges(S.seen.keys, FEED)).length) setRec('seen', null, { feedUpdated: file.updated, keys });
   $('#lock').hidden = true; $('#boot').hidden = true; $('#nav').hidden = false;
   show(ls('view') || 'home');
+  congrats();
   return true;
 }
 // A pairing link from another device: #k=<batch>&sync=<code>&g=<gist id>&t=<token>. Anyone can craft such a link

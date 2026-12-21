@@ -822,3 +822,20 @@ test('placedCards: only selections, and a key that changes only with a new selec
   assert.deepEqual(A.placedCards([card('x', 'waitlisted')]), { won: [], key: '' });
   assert.deepEqual(A.placedCards(undefined), { won: [], key: '' });
 });
+
+test('offerWins and newWins: own "Offer" roles, merged by company, each congratulated once', () => {
+  const cos = [{ slug: 'acme', company: 'Acme', roles: [{ title: 'Data Scientist' }, { title: 'ML Engineer' }] }, { slug: 'zed', company: 'Zed', roles: [{ title: 'SWE' }] }];
+  const apps = { [A.keyOf(cos[0], cos[0].roles[0])]: { status: 'offer' }, [A.keyOf(cos[1], cos[1].roles[0])]: { status: 'applied' } };
+  const own = A.offerWins(cos, apps);
+  assert.equal(own.length, 1);
+  assert.deepEqual(own[0].roles, ['Data Scientist']);
+  const st = [{ id: 'st:acme', company: 'ACME', roles: ['Data Scientist'] }];
+  const a = A.newWins(own.concat(st), []);
+  assert.equal(a.fresh.length, 1, 'same company from both sources reads as one');
+  assert.deepEqual(a.fresh[0].roles, ['Data Scientist']);
+  assert.deepEqual(A.newWins(own.concat(st), a.ids).fresh, [], 'not shown again');
+  apps[A.keyOf(cos[1], cos[1].roles[0])] = { status: 'offer' };
+  const b = A.newWins(A.offerWins(cos, apps).concat(st), a.ids);
+  assert.deepEqual(b.fresh.map(x => x.company), ['Zed'], 'a new offer is congratulated');
+  assert.deepEqual(A.offerWins(undefined, undefined), []);
+});

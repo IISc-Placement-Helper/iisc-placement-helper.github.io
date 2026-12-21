@@ -678,3 +678,25 @@ export function placedCards(cards) {
   const won = (cards || []).filter(c => c.outcome && c.outcome.code === 'selected');
   return { won, key: won.map(c => c.key).sort().join('|') };
 }
+// Roles the student marked "Offer" in their own tracker (this device or its sync), one entry per role.
+export function offerWins(companies, apps) {
+  const out = [];
+  for (const c of companies || []) for (const r of c.roles || []) {
+    const k = keyOf(c, r);
+    if ((apps && apps[k] || {}).status === 'offer') out.push({ id: 'app:' + k, company: c.company, roles: [r.title] });
+  }
+  return out;
+}
+// Wins not congratulated on this device yet, merged by company (a role marked "Offer" and the same company's selection
+// in My status read as one). `seen` is the stored list of ids; `ids` is what to store after showing.
+export function newWins(wins, seen) {
+  const old = new Set(seen || []), by = new Map();
+  for (const w of wins || []) if (!old.has(w.id)) {
+    const k = String(w.company).toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const x = by.get(k) || { company: w.company, roles: [], ids: [] };
+    for (const r of w.roles || []) if (!x.roles.includes(r)) x.roles.push(r);
+    x.ids.push(w.id); by.set(k, x);
+  }
+  const fresh = [...by.values()];
+  return { fresh, ids: [...old, ...fresh.flatMap(x => x.ids)] };
+}
