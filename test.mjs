@@ -258,7 +258,7 @@ test('merge: last writer wins per record, device tie-break, tombstones, expiry',
   const day = 86400000, tt = { tomb: { gone: NOW - 91 * day, kept: NOW - 89 * day } };
   assert.deepEqual(A.merge(tt, {}, NOW).tomb, { kept: NOW - 89 * day }, 'tombstones expire after 90 days');
   assert.equal(A.maxU(md), U + 30, 'clock sees tombstones');
-  assert.deepEqual(A.merge(null, undefined, NOW), { tomb: {}, apps: {}, dsa: {} });
+  assert.deepEqual(A.merge(null, undefined, NOW), { tomb: {}, apps: {}, dsa: {}, todo: {} });
 });
 
 test('hybrid clock: a device with a slow clock still wins after it has synced', () => {
@@ -838,4 +838,19 @@ test('offerWins and newWins: own "Offer" roles, merged by company, each congratu
   const b = A.newWins(A.offerWins(cos, apps).concat(st), a.ids);
   assert.deepEqual(b.fresh.map(x => x.company), ['Zed'], 'a new offer is congratulated');
   assert.deepEqual(A.offerWins(undefined, undefined), []);
+});
+
+test('guide: interview bank search, kinds and topics; plan ticks merge like other records', () => {
+  const bank = [{ slug: 'a', company: 'Acme', roles: ['ML intern'], intern: true, ft: false, secs: [{ t: 'Technical rounds', x: ['# Round 1', 'LRU cache with a map', 'Why scale by sqrt(d_k) in attention'] }] },
+    { slug: 'b', company: 'Beta', roles: [], intern: false, ft: true, secs: [{ t: 'Process', x: ['One coding round'] }] }];
+  assert.deepEqual(A.expFilter(bank, '', '').map(r => [r.x.slug, r.n]), [['a', 2], ['b', 1]], 'headings are not counted as notes');
+  assert.deepEqual(A.expFilter(bank, 'cache LRU', '')[0].hits, ['LRU cache with a map']);
+  assert.deepEqual(A.expFilter(bank, 'acme attention', '').map(r => r.x.slug), ['a'], 'words may match in different places');
+  assert.deepEqual(A.expFilter(bank, '', 'ft').map(r => r.x.slug), ['b']);
+  assert.deepEqual(A.expFilter(bank, '', '', ['a']).map(r => r.x.slug), ['a']);
+  assert.deepEqual(A.expFilter(bank, 'zzz', ''), []);
+  const plan = [{ t: 'x', x: [{ id: 'cv1' }, { id: 'ml' }] }];
+  const one = { todo: { cv1: { done: true, u: 5, d: 'x' } } }, two = { todo: { cv1: { done: false, u: 9, d: 'y' }, ml: { done: true, u: 3, d: 'y' } } };
+  assert.deepEqual(A.planProgress(plan, A.merge(one, two).todo), { done: 1, all: 2 }, 'the later tick wins');
+  assert.deepEqual(A.planProgress(plan, undefined), { done: 0, all: 2 });
 });

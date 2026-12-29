@@ -305,10 +305,10 @@ export function feedChanges(keys, feed) {
 }
 
 /* ---------------------------------------------------------------- personal state: records, merge */
-// apps and dsa are maps of records; ids, cv, seen, sheet, ics are single records. Each record carries u (hybrid
+// apps, dsa and todo (ticks in the Guide's plan) are maps of records; ids, cv, seen, sheet, ics are single records. Each record carries u (hybrid
 // clock) and d (device id); tomb maps 'apps/<key>' or 'cv' to the u of its deletion.
-export const MAPS = ['apps', 'dsa'], ONES = ['ids', 'cv', 'seen', 'sheet', 'ics'], TOMB_DAYS = 90;
-export const emptyState = () => ({ apps: {}, dsa: {}, tomb: {} });
+export const MAPS = ['apps', 'dsa', 'todo'], ONES = ['ids', 'cv', 'seen', 'sheet', 'ics'], TOMB_DAYS = 90;
+export const emptyState = () => ({ apps: {}, dsa: {}, todo: {}, tomb: {} });
 const newer = (x, y) => !y || !!x && (x.u > y.u || x.u === y.u && String(x.d) > String(y.d));
 const recs = s => [...MAPS.flatMap(m => Object.values((s || {})[m] || {})), ...ONES.map(o => (s || {})[o]).filter(Boolean)];
 export const maxU = s => Math.max(0, ...recs(s).map(r => r.u || 0), ...Object.values((s || {}).tomb || {}));
@@ -699,4 +699,21 @@ export function newWins(wins, seen) {
   }
   const fresh = [...by.values()];
   return { fresh, ids: [...old, ...fresh.flatMap(x => x.ids)] };
+}
+
+/* ---------------------------------------------------------------- Guide: interview bank, internship plan */
+// Companies of the interview bank that match a search (every word, anywhere in the report), a kind ('intern' or 'ft') and,
+// if given, the slugs of a topic. With a search, each hit also carries up to three lines that contain it.
+export function expFilter(bank, q, kind, slugs) {
+  const ws = String(q || '').toLowerCase().split(/\s+/).filter(Boolean), only = slugs && new Set(slugs);
+  return (bank || []).filter(x => (!kind || x[kind]) && (!only || only.has(x.slug))).map(x => {
+    const all = [x.company, ...(x.roles || []), ...x.secs.flatMap(s => s.x)], low = all.map(l => l.toLowerCase());
+    if (!ws.every(w => low.some(l => l.includes(w)))) return null;
+    const lines = ws.length ? x.secs.flatMap(s => s.x).filter(l => ws.every(w => l.toLowerCase().includes(w))) : [];
+    return { x, n: x.secs.reduce((n, s) => n + s.x.filter(l => !l.startsWith('# ')).length, 0), hits: lines.slice(0, 3) };
+  }).filter(Boolean);
+}
+export function planProgress(plan, todo) {
+  const ids = (plan || []).flatMap(p => p.x.map(i => i.id));
+  return { done: ids.filter(i => ((todo || {})[i] || {}).done).length, all: ids.length };
 }

@@ -44,6 +44,16 @@ Not an official OCCaP service: always confirm dates in the OCCaP mail.
 | **DSA** | The NeetCode-style problem list with To do / Done / Revisit and a review queue at 1, 3, 7 and 21 days. |
 | **Settings** | Identifiers, device sync, encrypted backup, export, delete. |
 
+### Season guide
+
+**Guide** is for juniors heading into internships and for anyone still interviewing:
+
+- **Internships:** an eight-week plan you can tick off (ticks sync like your other data), how a season runs, the rules
+  that catch people out, and one full internship season date by date.
+- **What gets asked:** the topics seniors' interview reports mention most, and the skills this season's JDs name, by kind
+  of role.
+- **Season log:** what every update added. Closed companies, their JDs and pay stay on the site.
+
 ### Alarms and calendar
 - **Android:** tap **Add to Google Calendar** on an item, or import the exported `.ics` in Google Calendar
   (calendar.google.com → Settings → Import). Turn on notifications for that calendar in the Google Calendar app.

@@ -2,7 +2,7 @@
 import * as C from './core.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], esc = C.esc, KIND = C.KIND;
-const VIEWS = ['home', 'status', 'companies', 'pay', 'jds', 'calendar', 'shortlists', 'cv', 'dsa', 'settings'];
+const VIEWS = ['home', 'guide', 'status', 'companies', 'pay', 'jds', 'calendar', 'shortlists', 'cv', 'dsa', 'settings'];
 const LABEL = { not_applied: 'Not applied', applied: 'Applied', shortlisted: 'Shortlisted', test_scheduled: 'Test scheduled', test_done: 'Test done',
   interview_scheduled: 'Interview scheduled', interview_done: 'Interview done', offer: 'Offer', rejected: 'Rejected', withdrawn: 'Withdrawn', not_eligible: 'Not eligible' };
 const ls =(k, v) => { try { if (v === undefined) return localStorage.getItem('hq:' + k); if (v === null) localStorage.removeItem('hq:' + k); else localStorage.setItem('hq:' + k, v); } catch { return null; } };
@@ -24,7 +24,7 @@ async function put(k, v) {
 }
 
 /* ---------------------------------------------------------------- state */
-let FEED = null, BY = {}, S = C.emptyState(), LASTU = 0, SYNC = null, VIEW = 'home', CHANGES = [], PEND = [], UNDO = null, MONTH = '', DAY = '', KWS = null, DEFER = null;
+let FEED = null, BY = {}, S = C.emptyState(), XTOPIC = '', ASK = 'all', LASTU = 0, SYNC = null, VIEW = 'home', CHANGES = [], PEND = [], UNDO = null, MONTH = '', DAY = '', KWS = null, DEFER = null;
 const DEV = ls('dev') || (() => { const d = C.hex(C.rnd(8)); ls('dev', d); return d; })();
 const today = () => C.istDate(Date.now());
 
@@ -100,6 +100,7 @@ V.home = () => {
     `<li>${KIND[a.kind]} at ${esc(a.company)} and ${KIND[b.kind].toLowerCase()} at ${esc(b.company)}, ${fDay(a.date)} ${a.start && b.start ? `(${span(a)} and ${span(b)})` : '(same day)'}</li>`).join('')}</ul></section>`;
   h += `<div class="head"><h2>Next 7 days</h2>${my ? `<label class="ck"><input type="checkbox" id="homeMine"${only ? ' checked' : ''}> Only my roles</label>` : ''}</div>`;
   h += ag.length ? dayList(ag) : '<p class="mu">Nothing in the next 7 days.</p>';
+  if (FEED.guide && !ls('noguide')) h += `<section class="card note" aria-labelledby="h-gh"><h2 id="h-gh">Internships coming up?</h2><p>The guide has a full season's pattern, an eight-week plan you can tick off, and ${FEED.interviews ? `interview reports from ${FEED.interviews.length} companies` : `the topics interviewers keep asking`}.</p><div class="bar"><button data-act="go" data-v="guide">Open the guide</button><button class="ghost" data-act="noguide">Hide this</button></div></section>`;
   if (!my) h += '<p class="mu">Mark the roles you applied to under Companies: Home then shows your tests and interviews and warns about clashes.</p>';
   $('#v-home').innerHTML = h + installHint();
 };
@@ -145,6 +146,66 @@ function roleBox(c, r) {
     <div class="two"><label>Interview date <input type="date" ${a('interview_date')} value="${v('interview_date')}"></label><label>Interview time <input type="time" ${a('interview_time')} value="${v('interview_time')}"></label></div>
     <label>Notes <textarea rows="2" ${a('notes')}>${v('notes')}</textarea></label></fieldset>`;
 }
+
+/* ---- Guide: internships, interview bank, what gets asked, season log (all from the feed; ticks are yours) */
+const TRACK_NAME = { all: 'All companies', AIML: 'AI and ML', DS: 'Data science', SW: 'Software', HPC: 'HPC', EMBEDDED: 'Embedded', HARDWARE: 'Hardware', MECH: 'Mechanical' };
+const gLink = v => v === 'interviews' ? '<button class="link" data-act="gseg" data-s="exp">Open interviews</button>' : v ? `<button class="link" data-act="go" data-v="${esc(v)}">Open ${esc({ cv: 'CV match', dsa: 'DSA', jds: 'JDs', companies: 'Companies' }[v] || v)}</button>` : '';
+const isDate = d => /^\d{4}-\d\d-\d\d$/.test(d || '');
+const sDay = d => isDate(d) ? new Date(C.istMs(d, '12:00')).toLocaleDateString('en-IN', Object.assign({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, TZ))
+  : String(d || '').replace(/\d{4}-\d\d-\d\d/g, sDay);
+const GUIDE = {
+  intern: () => {
+    const g = FEED.guide, p = C.planProgress(g.plan, S.todo);
+    const row = r => `<tr><td class="co">${esc(r.c)}<small>${esc(r.s)}</small></td><td${r.td ? '' : ' class="e"'} data-l="Test">${esc(sDay(r.td))}${r.tt && r.tt !== r.td ? `<small>${esc([r.tt, r.tm !== r.td && r.tm].filter(Boolean).join(' · '))}</small>` : ''}</td>`
+      + `<td${r.id ? '' : ' class="e"'} data-l="Interview">${esc(sDay(r.id)) || '–'}${r.im ? `<small>${esc(r.im)}</small>` : ''}</td><td${r.g == null ? ' class="e"' : ''} data-l="Days between">${r.g == null ? '–' : esc(r.g)}</td></tr>`;
+    $('#g-intern').innerHTML = `<p>${esc(g.about)}</p>
+      <section class="card" aria-labelledby="h-pl"><div class="head"><h3 id="h-pl">Your eight-week plan</h3><span class="mu">${p.done} of ${p.all} done</span></div><meter min="0" max="${p.all}" value="${p.done}" aria-label="${p.done} of ${p.all} steps done"></meter>${
+      g.plan.map(b => `<h4>${esc(b.t)}</h4><ul class="todo">${b.x.map(i => { const on = !!(S.todo[i.id] || {}).done; return `<li><label class="ck"><input type="checkbox" data-todo="${esc(i.id)}"${on ? ' checked' : ''}><span${on ? ' class="is-done"' : ''}>${esc(i.t)}</span></label>${gLink(i.v)}</li>`; }).join('')}</ul>`).join('')}
+      <p class="mu">Ticks stay on this device, and follow you if you turn sync on in Settings.</p></section>
+      <h3>How a season runs</h3><ul class="facts">${g.facts.map(([t, x]) => `<li><b>${esc(t)}</b>${esc(x)}</li>`).join('')}</ul>
+      <h3>Rules that catch people out</h3><ul>${g.rules.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <h3>One full season, date by date</h3><p class="mu">The ${esc(g.season_name)} internship schedule: ${g.season.length} entries. Yours will differ; the rhythm is what to learn from it.</p>
+      <div class="tw"><table class="pay"><thead><tr><th>Company</th><th>Test</th><th>Interview</th><th>Days between</th></tr></thead><tbody>${g.season.map(row).join('')}</tbody></table></div>`;
+  },
+  exp: () => {
+    const bank = FEED.interviews || [], q = $('#xq').value.trim(), topic = XTOPIC && (FEED.topics || []).flatMap(g => g.x).find(r => r.t === XTOPIC);
+    const list = C.expFilter(bank, q, $('#xk').value, topic && topic.c), was = $$('#x-list details[open]').map(d => d.dataset.slug);
+    $('#x-top').innerHTML = topic ? `<p class="card note">Reports that mention <b>${esc(topic.t)}</b>. <button class="link" data-act="xtopic" data-t="">Show all reports</button></p>` : '';
+    $('#x-n').textContent = `${list.length} of ${bank.length} companies`;
+    $('#x-list').innerHTML = list.map(({ x, n, hits }) => `<details class="card xp" data-slug="${esc(x.slug)}"${was.includes(x.slug) ? ' open' : ''}><summary><span><b>${esc(x.company)}</b> ${x.intern ? chip('internship', 'up') : ''}${x.ft ? ' ' + chip('full-time') : ''}</span>
+      <span class="mu">${esc((x.roles || []).slice(0, 4).join(' · '))}${x.roles && x.roles.length ? ' · ' : ''}${n} notes${x.stipend && x.stipend.length ? ` · stipend reported ₹${x.stipend.map(v => v.toLocaleString('en-IN')).join(' and ₹')} a month` : ''}</span>${
+      hits.map(l => `<span>“${esc(l.length > 170 ? l.slice(0, 170) + '…' : l)}”</span>`).join('')}</summary><div class="body xs">${was.includes(x.slug) ? xpBody(x) : ''}</div></details>`).join('')
+      || '<p class="mu">No report matches. Try one word, such as a topic or a company.</p>';
+  },
+  ask: () => {
+    const T = FEED.topics || [], D = FEED.demand || {}, d = D[ASK] || D.all || { n: 0, x: [] }, n = FEED.topics_n || (FEED.interviews || []).length, bank = !!FEED.interviews;
+    $('#g-ask').innerHTML = `<h3>In interviews</h3><p class="mu">Seniors' reports from ${n} companies, internships and full-time: how many mention each topic.${bank ? ' Tap a topic to read those reports.' : ' Start with the longest bars.'}</p>${
+      T.map(g => `<h4>${esc(g.g)}</h4><ul class="asked">${g.x.map(r => `<li>${bank ? `<button class="link" data-act="xtopic" data-t="${esc(r.t)}">${esc(r.t)}</button>` : `<span>${esc(r.t)}</span>`}<span class="n">${r.c.length}</span><meter min="0" max="${n}" value="${r.c.length}" aria-label="${r.c.length} of ${n} companies"></meter></li>`).join('')}</ul>`).join('')}
+      <h3>In job descriptions</h3><p class="mu">How many companies' full-time JDs this season name each skill. It updates as JDs arrive.</p>
+      <div class="bar"><label>Kind of role <select id="ask">${Object.keys(TRACK_NAME).filter(k => D[k]).map(k => `<option value="${k}"${k === ASK ? ' selected' : ''}>${TRACK_NAME[k]} (${D[k].n})</option>`).join('')}</select></label></div>
+      <ul class="asked">${d.x.map(([t, c]) => `<li><span>${esc(t)}</span><span class="n">${c}</span><meter min="0" max="${d.n}" value="${c}" aria-label="${c} of ${d.n} companies"></meter></li>`).join('')}</ul>`;
+  },
+  log: () => {
+    const L = [...(FEED.log || [])].reverse();
+    $('#g-log').innerHTML = `<p class="mu">Everything each update added, newest first. Nothing is taken off the site when a process ends: closed companies, their JDs, pay and results stay for whoever comes next.</p>${
+      L.map(e => `<section class="card"><h3>${esc(sDay(e.d))}</h3>${e.new ? `<p><b>New:</b> ${esc(e.new.join(', '))}</p>` : ''}${e.upd ? `<p><b>News on:</b> ${esc(e.upd.join(', '))}</p>` : ''}${e.jd ? `<p class="mu">${e.jd} JD file${e.jd === 1 ? '' : 's'} added</p>` : ''}</section>`).join('')}${
+      FEED.log_before ? `<p class="mu">${FEED.log_before} companies were on the site before this log began.</p>` : ''}`;
+  },
+};
+const xpBody = x => x.secs.map(s => {
+  let h = '', open = false;
+  for (const l of s.x) {
+    if (l.startsWith('# ')) { h += (open ? '</ul>' : '') + `<h5>${esc(l.slice(2))}</h5>`; open = false; } else { h += (open ? '' : '<ul>') + `<li>${esc(l)}</li>`; open = true; }
+  }
+  return s.t === 'Questions' && !s.x.length ? '' : `<h4>${esc(s.t)}</h4>${h}${open ? '</ul>' : ''}`;
+}).join('') + (BY[x.slug] ? `<p><button class="link" data-act="coopen" data-slug="${esc(x.slug)}">See ${esc(BY[x.slug].company)} this season</button></p>` : '');
+V.guide = () => {
+  if (!FEED.guide) { $('#g-intern').innerHTML = '<p class="mu">The guide is not in this feed yet.</p>'; return; }
+  const s = GUIDE[ls('gseg')] && (ls('gseg') !== 'exp' || FEED.interviews) ? ls('gseg') : 'intern';
+  for (const b of $$('.segs button')) { b.setAttribute('aria-pressed', String(b.dataset.s === s)); b.hidden = b.dataset.s === 'exp' && !FEED.interviews; }
+  for (const k of Object.keys(GUIDE)) $('#g-' + k).hidden = k !== s;
+  GUIDE[s]();
+};
 
 // Pay per role for every company of the season (feed.comp). Phase comes from the company's latest known date.
 const NOHIRE = /no hiring|not hiring|no direct|not participating/i;
@@ -562,6 +623,9 @@ const ACT = {
     V.status();
   },
   nohint: () => { ls('nohint', '1'); V.home(); },
+  noguide: () => { ls('noguide', '1'); V.home(); },
+  gseg: b => { ls('gseg', b.dataset.s); V.guide(); scrollTo(0, 0); },
+  xtopic: b => { XTOPIC = b.dataset.t; $('#xq').value = ''; $('#xk').value = ''; ls('gseg', 'exp'); V.guide(); scrollTo(0, 0); },
   install: () => { if (DEFER) DEFER.prompt(); DEFER = null; V.home(); },
   'm-1': () => shiftMonth(-1), 'm+1': () => shiftMonth(1),
   icsAll: () => exportIcs(calList(), 'placement-hq.ics'),
@@ -643,7 +707,17 @@ document.addEventListener('change', e => {
     if (again) again.focus();
     return;
   }
-  if (t.id === 'trk' || t.id === 'mine') V.companies();
+  if (t.dataset.todo) {
+    const id = t.dataset.todo;
+    setRec('todo', id, { done: t.checked });
+    V.guide();
+    const again = $$('#g-intern input[data-todo]').find(x => x.dataset.todo === id);
+    if (again) again.focus({ preventScroll: true });
+    return;
+  }
+  if (t.id === 'xk') V.guide();
+  else if (t.id === 'ask') { ASK = t.value; V.guide(); $('#ask').focus({ preventScroll: true }); }
+  else if (t.id === 'trk' || t.id === 'mine') V.companies();
   else if (t.id === 'pph' || t.id === 'psort' || t.id === 'pdisc') V.pay();
   else if (t.id === 'jdc') V.jds();
   else if (t.id === 'calMine') V.calendar();
@@ -659,7 +733,7 @@ document.addEventListener('change', e => {
 });
 let debT = 0;
 document.addEventListener('input', e => {
-  const f = { q: V.companies, pq: V.pay, jdq: V.jds, dq: V.dsa, cvq: scoreCv }[e.target.id];
+  const f = { q: V.companies, xq: V.guide, pq: V.pay, jdq: V.jds, dq: V.dsa, cvq: scoreCv }[e.target.id];
   if (f) { clearTimeout(debT); debT = setTimeout(f, 150); }
 });
 // Company cards and JD texts fill in when opened; the QR is drawn when shown.
@@ -667,6 +741,7 @@ document.addEventListener('toggle', e => {
   const d = e.target;
   if (!d.open) return;
   if (d.matches('details.co')) { const b = d.querySelector('.body'); if (!b.innerHTML) b.innerHTML = coBody(BY[d.dataset.slug]); }
+  if (d.matches('details.xp')) { const b = d.querySelector('.body'); if (!b.innerHTML) b.innerHTML = xpBody(FEED.interviews.find(x => x.slug === d.dataset.slug)); }
   if (d.matches('details.jd')) { const b = d.querySelector('.jdt'); if (!b.innerHTML) b.innerHTML = C.linkify(FEED.jd_docs[d.dataset.i].text); }
   if (d.id === 'qrbox') drawQr();
 }, true);

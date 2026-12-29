@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ko8mbAoYpXARbtYqyeLsUjYqdXWC/bDBQO6Vk8oaVTI='; style-src 'sha256-xvOATox85XeDKMoQvNkYpIvkD9xnG2NTH9Y6DDJtQHE='; img-src 'self' data:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+Q01UQ3apef/DYc2fXQlZg34699fsb9hVOybyo/Oiqg='; style-src 'sha256-TdD7Zyv8MI9SzjU1qsdcrZly4dPIiONfsBE8oaCWVj0='; img-src 'self' data:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
@@ -55,10 +55,10 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0}
 .when{flex:0 0 5.6em;font-variant-numeric:tabular-nums;color:var(--mu)}
 .dayh{margin-top:16px}
 .links{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;margin-top:4px}.links a,.links button{min-height:32px;display:inline-flex;align-items:center}
-:is(details.co,details.jd) summary{cursor:pointer;list-style:none;display:grid;gap:2px;min-height:44px;position:relative;padding-right:28px}
-:is(details.co,details.jd) summary::-webkit-details-marker{display:none}
-:is(details.co,details.jd) summary::after{content:"+";position:absolute;right:0;top:0;font-size:1.4rem;line-height:1;color:var(--acc)}:is(details.co,details.jd)[open] summary::after{content:"−"}
-:is(details.co,details.jd)[open] summary{border-bottom:1px solid var(--line);padding-bottom:8px}
+:is(details.co,details.jd,details.xp) summary{cursor:pointer;list-style:none;display:grid;gap:2px;min-height:44px;position:relative;padding-right:28px}
+:is(details.co,details.jd,details.xp) summary::-webkit-details-marker{display:none}
+:is(details.co,details.jd,details.xp) summary::after{content:"+";position:absolute;right:0;top:0;font-size:1.4rem;line-height:1;color:var(--acc)}:is(details.co,details.jd,details.xp)[open] summary::after{content:"−"}
+:is(details.co,details.jd,details.xp)[open] summary{border-bottom:1px solid var(--line);padding-bottom:8px}
 .jdt{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;font-size:.95rem}
 #jd-list h3{margin:18px 0 2px}#jd-list .links{margin:0 0 8px}
 .mine{color:var(--ok);font-weight:600}
@@ -107,14 +107,15 @@ table.pay{border-collapse:collapse;width:100%;font-size:.88rem}
 .pay small{display:block;color:var(--mu);font-weight:400;font-size:.78rem}
 @media (max-width:700px){.tw{max-height:none;overflow:visible;border:0;background:none}.pay thead{display:none}.pay,.pay tbody,.pay tr,.pay td{display:block;min-width:0;max-width:none}.pay tr{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:0 0 10px;padding:8px 12px}.pay td{border:0;padding:2px 0}.pay td.co{position:static;background:none}.pay td.n small{display:inline;margin-left:8px}.pay td[data-l]::before{content:attr(data-l) ": ";color:var(--mu)}.pay td.e{display:none}}
 [hidden]{display:none!important}
-dialog.cg{border:0;border-radius:16px;padding:0;width:min(92vw,26rem);background:var(--card);color:var(--fg);box-shadow:0 18px 50px rgba(0,0,0,.35);overflow:visible}dialog.cg::backdrop{background:rgba(10,12,16,.55)}dialog.cg canvas{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}dialog.cg .cgb{position:relative;padding:22px 22px 18px;text-align:center}dialog.cg .cgk{display:inline-block;margin:0 0 6px;padding:2px 10px;border-radius:99px;background:var(--okbg);color:var(--ok);font-size:.8rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase}dialog.cg h2{font-size:1.5rem;margin:4px 0 8px}dialog.cg p{margin:0 0 10px;line-height:1.45}dialog.cg form{margin:14px 0 0}dialog.cg button{display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:0 22px;border:0;border-radius:8px;background:var(--acc);color:var(--on);font-size:1rem;font-weight:600;flex:none}</style>
-<script type="importmap">{"imports":{},"integrity":{"./core.js":"sha384-zTOwZtjpVTg8JZmFUbO9APQtDdNKPDy0IblxmppPvSkc8+djUN5AxdLeeHzjyADi","./vendor/pdf.min.mjs":"sha384-+0ti2moQlmLN7WZHE2RHIf5lV8hHxhxEalN0il3YZceG26fUPyOkR0hp9daxk1i7","./vendor/qrcode.mjs":"sha384-xHtsZTi0cOhTiha4kloGDUR5e5A8ixkKsF1Mmpqq3tkDpAhkA4YOKIDua/Tc0Ecd"}}</script>
+dialog.cg{border:0;border-radius:16px;padding:0;width:min(92vw,26rem);background:var(--card);color:var(--fg);box-shadow:0 18px 50px rgba(0,0,0,.35);overflow:visible}dialog.cg::backdrop{background:rgba(10,12,16,.55)}dialog.cg canvas{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}dialog.cg .cgb{position:relative;padding:22px 22px 18px;text-align:center}dialog.cg .cgk{display:inline-block;margin:0 0 6px;padding:2px 10px;border-radius:99px;background:var(--okbg);color:var(--ok);font-size:.8rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase}dialog.cg h2{font-size:1.5rem;margin:4px 0 8px}dialog.cg p{margin:0 0 10px;line-height:1.45}dialog.cg form{margin:14px 0 0}dialog.cg button{display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:0 22px;border:0;border-radius:8px;background:var(--acc);color:var(--on);font-size:1rem;font-weight:600;flex:none}.segs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}.segs button{flex:none;padding:8px 12px;background:none;color:var(--acc);border-color:var(--line);white-space:nowrap}.segs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}.facts{list-style:none;margin:0 0 12px;padding:0}.facts li{padding:10px 0;border-top:1px solid var(--line)}.facts b{display:block}.todo{list-style:none;margin:0;padding:0}.todo li{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;border-top:1px solid var(--line)}.todo label{flex:1 1 100%;margin:0;padding:8px 0}.todo button.link{margin:0 0 10px 32px}.todo .is-done{color:var(--mu);text-decoration:line-through}.xs h4{margin:16px 0 4px}.xs h5{margin:10px 0 2px;font-size:.95rem}.xs ul{margin:0;padding-left:1.2em}.xs li{margin:5px 0;overflow-wrap:anywhere}.asked{list-style:none;margin:0 0 12px;padding:0}.asked li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.asked meter{grid-column:1/-1}.asked button.link{text-align:left;min-height:32px}.asked .n{color:var(--mu);font-variant-numeric:tabular-nums}@media (min-width:700px){.asked{columns:2;column-gap:28px}.asked li{break-inside:avoid}}
+</style>
+<script type="importmap">{"imports":{},"integrity":{"./core.js":"sha384-btTj8aV6jRPjmx71u4TCAVSfnjAQuE6czjCqRJF6pgogWDaJOYqvGxLu/n+VSR3Z","./vendor/pdf.min.mjs":"sha384-+0ti2moQlmLN7WZHE2RHIf5lV8hHxhxEalN0il3YZceG26fUPyOkR0hp9daxk1i7","./vendor/qrcode.mjs":"sha384-xHtsZTi0cOhTiha4kloGDUR5e5A8ixkKsF1Mmpqq3tkDpAhkA4YOKIDua/Tc0Ecd"}}</script>
 <link rel="modulepreload" href="core.js">
-<script type="module" src="app.js" integrity="sha384-GZu2nzX9zdvuJCgqAJms+uZtlxfoudVDfSuHlBzTg9merlxwuXltkM50Ifdv5Ooi"></script>
+<script type="module" src="app.js" integrity="sha384-RxO6LMVZWAcU4BNPHMGOgiFgKpPWCE5BbKQGlwR9EmqKkuki2uC38H06T94aszRo"></script>
 </head>
 <body>
 <header class="top"><h1>Placement HQ</h1><span id="upd" class="mu"></span></header>
-<nav id="nav" aria-label="Sections" hidden><button data-v="home">Home</button><button data-v="status" aria-label="My status">Status<span id="stb" class="badge" aria-hidden="true" hidden></span></button><button data-v="companies">Companies</button><button data-v="pay">CTC</button><button data-v="jds">JDs</button><button data-v="calendar">Calendar</button><button data-v="shortlists">Shortlists</button><button data-v="cv">CV</button><button data-v="dsa">DSA</button><button data-v="settings">Settings</button></nav>
+<nav id="nav" aria-label="Sections" hidden><button data-v="home">Home</button><button data-v="guide">Guide</button><button data-v="status" aria-label="My status">Status<span id="stb" class="badge" aria-hidden="true" hidden></span></button><button data-v="companies">Companies</button><button data-v="pay">CTC</button><button data-v="jds">JDs</button><button data-v="calendar">Calendar</button><button data-v="shortlists">Shortlists</button><button data-v="cv">CV</button><button data-v="dsa">DSA</button><button data-v="settings">Settings</button></nav>
 <main>
 <p id="boot" class="mu">Opening…</p>
 <noscript><p>Placement HQ needs JavaScript.</p></noscript>
@@ -129,6 +130,20 @@ dialog.cg{border:0;border-radius:16px;padding:0;width:min(92vw,26rem);background
 <section id="v-home" hidden aria-label="Home"></section>
 
 <section id="v-status" hidden aria-labelledby="h-st"></section>
+
+<section id="v-guide" hidden aria-labelledby="h-gd">
+<h2 id="h-gd">Season guide</h2>
+<div class="segs" role="group" aria-label="Parts of the guide"><button data-act="gseg" data-s="intern">Internships</button><button data-act="gseg" data-s="exp">Interviews</button><button data-act="gseg" data-s="ask">What gets asked</button><button data-act="gseg" data-s="log">Season log</button></div>
+<div id="g-intern"></div>
+<div id="g-exp" hidden>
+<p class="mu">What seniors were asked, company by company, for internships and full-time roles. Names are removed, and reports are from memory: rounds change every year.</p>
+<div class="bar"><label>Search <input id="xq" type="search" autocomplete="off" placeholder="a company, a topic or a question"></label><label>Show <select id="xk"><option value="">All reports</option><option value="intern">With an internship report</option><option value="ft">With a full-time report</option></select></label></div>
+<div id="x-top"></div><p id="x-n" class="mu" role="status"></p>
+<div id="x-list"></div>
+</div>
+<div id="g-ask" hidden></div>
+<div id="g-log" hidden></div>
+</section>
 
 <section id="v-companies" hidden aria-labelledby="h-co">
 <div class="head"><h2 id="h-co">Companies</h2><span id="co-n" class="mu"></span></div>
