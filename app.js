@@ -24,7 +24,7 @@ async function put(k, v) {
 }
 
 /* ---------------------------------------------------------------- state */
-let FEED = null, BY = {}, S = C.emptyState(), XTOPIC = '', ASK = 'all', LASTU = 0, SYNC = null, VIEW = 'home', CHANGES = [], PEND = [], UNDO = null, MONTH = '', DAY = '', KWS = null, DEFER = null;
+let FEED = null, JR = false, BY = {}, S = C.emptyState(), XTOPIC = '', ASK = 'all', LASTU = 0, SYNC = null, VIEW = 'home', CHANGES = [], PEND = [], UNDO = null, MONTH = '', DAY = '', KWS = null, DEFER = null;
 const DEV = ls('dev') || (() => { const d = C.hex(C.rnd(8)); ls('dev', d); return d; })();
 const today = () => C.istDate(Date.now());
 
@@ -178,9 +178,9 @@ const GUIDE = {
       || '<p class="mu">No report matches. Try one word, such as a topic or a company.</p>';
   },
   ask: () => {
-    const T = FEED.topics || [], D = FEED.demand || {}, d = D[ASK] || D.all || { n: 0, x: [] }, n = FEED.topics_n || (FEED.interviews || []).length, bank = !!FEED.interviews;
+    const nOf = C.topicN, T = FEED.topics || [], D = FEED.demand || {}, d = D[ASK] || D.all || { n: 0, x: [] }, n = FEED.topics_n || (FEED.interviews || []).length, bank = !!FEED.interviews;
     $('#g-ask').innerHTML = `<h3>In interviews</h3><p class="mu">Seniors' reports from ${n} companies, internships and full-time: how many mention each topic.${bank ? ' Tap a topic to read those reports.' : ' Start with the longest bars.'}</p>${
-      T.map(g => `<h4>${esc(g.g)}</h4><ul class="asked">${g.x.map(r => `<li>${bank ? `<button class="link" data-act="xtopic" data-t="${esc(r.t)}">${esc(r.t)}</button>` : `<span>${esc(r.t)}</span>`}<span class="n">${r.c.length}</span><meter min="0" max="${n}" value="${r.c.length}" aria-label="${r.c.length} of ${n} companies"></meter></li>`).join('')}</ul>`).join('')}
+      T.map(g => `<h4>${esc(g.g)}</h4><ul class="asked">${g.x.map(r => `<li>${bank ? `<button class="link" data-act="xtopic" data-t="${esc(r.t)}">${esc(r.t)}</button>` : `<span>${esc(r.t)}</span>`}<span class="n">${nOf(r)}</span><meter min="0" max="${n}" value="${nOf(r)}" aria-label="${nOf(r)} of ${n} companies"></meter></li>`).join('')}</ul>`).join('')}
       <h3>In job descriptions</h3><p class="mu">How many companies' full-time JDs this season name each skill. It updates as JDs arrive.</p>
       <div class="bar"><label>Kind of role <select id="ask">${Object.keys(TRACK_NAME).filter(k => D[k]).map(k => `<option value="${k}"${k === ASK ? ' selected' : ''}>${TRACK_NAME[k]} (${D[k].n})</option>`).join('')}</select></label></div>
       <ul class="asked">${d.x.map(([t, c]) => `<li><span>${esc(t)}</span><span class="n">${c}</span><meter min="0" max="${d.n}" value="${c}" aria-label="${c} of ${d.n} companies"></meter></li>`).join('')}</ul>`;
@@ -201,8 +201,8 @@ const xpBody = x => x.secs.map(s => {
 }).join('') + (BY[x.slug] ? `<p><button class="link" data-act="coopen" data-slug="${esc(x.slug)}">See ${esc(BY[x.slug].company)} this season</button></p>` : '');
 V.guide = () => {
   if (!FEED.guide) { $('#g-intern').innerHTML = '<p class="mu">The guide is not in this feed yet.</p>'; return; }
-  const s = GUIDE[ls('gseg')] && (ls('gseg') !== 'exp' || FEED.interviews) ? ls('gseg') : 'intern';
-  for (const b of $$('.segs button')) { b.setAttribute('aria-pressed', String(b.dataset.s === s)); b.hidden = b.dataset.s === 'exp' && !FEED.interviews; }
+  const has = k => k === 'exp' ? !!FEED.interviews : k === 'log' ? !!FEED.log : !!GUIDE[k], s = has(ls('gseg')) ? ls('gseg') : 'intern';
+  for (const b of $$('.segs button')) { b.setAttribute('aria-pressed', String(b.dataset.s === s)); b.hidden = !has(b.dataset.s); }
   for (const k of Object.keys(GUIDE)) $('#g-' + k).hidden = k !== s;
   GUIDE[s]();
 };
@@ -523,9 +523,12 @@ V.status = () => {
 };
 
 function draw() { if (FEED) { V[VIEW](); congrats(); } }
+// The juniors' edition holds only the guide and DSA practice, so only those views (and Settings) exist there.
+const views = () => JR ? C.JUNIOR_VIEWS : VIEWS;
+const myLink = () => `${location.origin}${location.pathname}#${JR ? 'j' : 'k'}=${ls(JR ? 'j' : 'k')}`;
 function show(v) {
   if (!FEED) return; // locked: no views without the feed
-  VIEW = VIEWS.includes(v) ? v : 'home';
+  VIEW = views().includes(v) ? v : views()[0];
   ls('view', VIEW);
   for (const x of VIEWS) $('#v-' + x).hidden = x !== VIEW;
   for (const b of $$('#nav button')) b.dataset.v === VIEW ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
@@ -589,7 +592,7 @@ const gh = f => async () => {
 async function drawQr() {
   const { default: qrcode } = await import('./vendor/qrcode.mjs'), q = qrcode(0, 'M'), img = $('#qr');
   if (!img) return; // Settings now shows another sync state
-  q.addData(`${location.origin}${location.pathname}#k=${ls('k')}&sync=${SYNC.code}&g=${SYNC.id}&t=${SYNC.token}`);
+  q.addData(`${myLink()}&sync=${SYNC.code}&g=${SYNC.id}&t=${SYNC.token}`);
   q.make();
   img.src = q.createDataURL(5, 4);
 }
@@ -666,11 +669,11 @@ const ACT = {
     .filter(x => x[2]).map(([c, r, s]) => ({ company: c.company, role: r.title, track: r.track, status: s.status || 'not_applied', test_date: s.test_date || '', test_time: s.test_time || '',
       interview_date: s.interview_date || '', interview_time: s.interview_time || '', notes: s.notes || '' }))), 'text/csv'),
   link: async () => {
-    try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}#k=${ls('k')}`); $('#dmsg').textContent = 'Batch link copied. Share it only with your batch.'; }
+    try { await navigator.clipboard.writeText(myLink()); $('#dmsg').textContent = JR ? 'Link copied. It opens this guide and DSA practice.' : 'Batch link copied. Share it only with your batch.'; }
     catch { $('#dmsg').textContent = 'Could not copy here.'; }
   },
   wipe: async () => {
-    if (!confirm('Delete everything Placement HQ stored on this device: statuses, notes, CV text, identifiers, sync code, GitHub token and the batch key? Copies on your other devices and in your sync gist stay.')) return;
+    if (!confirm(`Delete everything Placement HQ stored on this device: ${JR ? "plan ticks, DSA progress, sync code, GitHub token and this link's key" : 'statuses, notes, CV text, identifiers, sync code, GitHub token and the batch key'}? Copies on your other devices and in your sync gist stay.`)) return;
     try { (await idb).close(); } catch { /* none open */ }
     try { indexedDB.deleteDatabase('hq'); localStorage.clear(); } catch { /* storage blocked */ }
     try { for (const k of await caches.keys()) await caches.delete(k); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch { /* no SW */ }
@@ -753,39 +756,55 @@ document.addEventListener('submit', e => {
   ls('stcode:' + MEH, c); CODEMSG = '';
   stRefresh(true);
 });
-const link = s => new URLSearchParams(s.includes('#') ? s.split('#')[1] : 'k=' + s); // a pasted link, a location.hash or a bare key
 $('#lock-form').addEventListener('submit', e => {
   e.preventDefault();
-  const p = link($('#lock-in').value.trim()), k = p.get('k');
-  if (!/^[\w-]{22}$/.test(k || '')) { $('#lock-msg').textContent = 'That does not look like the batch link. Paste the whole link.'; return; }
-  ls('k', k); $('#lock-in').value = '';
-  unlock().then(ok => ok && joinPrompt(p));
+  const { k, j, bare, p } = C.linkKey($('#lock-in').value);
+  if (!k && !j && !bare) { $('#lock-msg').textContent = 'That does not look like a Placement HQ link. Paste the whole link.'; return; }
+  $('#lock-in').value = '';
+  // A bare key does not say which edition it is for, so it is kept as both until one of the two files opens (see unlock).
+  if (k || bare) ls('k', k || bare);
+  if (j || bare) ls('j', j || bare);
+  (async () => {
+    if (!await unlock()) return;
+    if (!JR) stInit();
+    await joinPrompt(p);
+  })();
 });
 addEventListener('beforeinstallprompt', e => { DEFER = e; if (VIEW === 'home' && FEED) V.home(); });
 setInterval(() => { for (const el of $$('[data-cd]')) el.textContent = cdText(el.dataset.cd); }, 30000);
 
 /* ---------------------------------------------------------------- boot */
 function lock(msg) {
+  FEED = null;
   for (const s of $$('main > section')) s.hidden = true;
   $('#boot').hidden = true; $('#nav').hidden = true; $('#lock').hidden = false;
-  $('#lock-msg').textContent = msg || 'Placement HQ is for one batch. Open the link your batch was sent.';
+  $('#lock-msg').textContent = msg || 'Open the link you were sent, or paste it here.';
   return false;
 }
+// A batch key that opens the batch feed always wins. A juniors' key opens the juniors' edition, a separate file under a separate key:
+// it is used when there is no batch key, or when the stored one is too old for the current feed. A key is never deleted because a
+// download failed, and an old one stays stored: the next feed may be the one it opens.
 async function unlock() {
-  const key = ls('k');
-  if (!key) return lock();
-  let file;
-  try { const r = await fetch('feed.enc.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(); file = await r.json(); }
-  catch { return lock('The feed could not be loaded. Check your connection and reload.'); }
-  try { FEED = await C.openFeed(key, file); }
-  catch { return lock('This link does not open the current feed. It may be old or incomplete.'); }
+  const tries = [['k', 'feed.enc.json'], ['j', 'juniors.enc.json']].filter(([n]) => ls(n));
+  let file, used;
+  for (const [n, name] of tries) {
+    try { const r = await fetch(name, { cache: 'no-cache' }); if (!r.ok) throw new Error(); file = await r.json(); }
+    catch { return lock('The feed could not be loaded. Check your connection and reload.'); }
+    try { FEED = await C.openFeed(ls(n), file); used = n; break; } catch { /* not this file's key: try the other */ }
+  }
+  if (!used) return lock(tries.length ? 'This link does not open the current feed. It may be old or incomplete.' : '');
+  JR = used === 'j';
+  if (ls('k') === ls('j')) ls(JR ? 'k' : 'j', null); // a bare key was pasted: now its edition is known
   FEED.updated = file.updated; BY = Object.fromEntries(FEED.companies.map(c => [c.slug, c])); KWS = null; $('#jdc').textContent = '';
   $('#upd').textContent = 'Feed updated ' + fWhen(file.updated) + (navigator.onLine ? '' : ' (offline copy)');
+  for (const b of $$('#nav button')) b.hidden = !views().includes(b.dataset.v);
+  for (const x of $$('[data-ed]')) x.hidden = x.dataset.ed !== (JR ? 'juniors' : 'batch');
   const keys = C.feedKeys(FEED);
-  if (!S.seen) setRec('seen', null, { feedUpdated: file.updated, keys });
+  if (JR) CHANGES = [];
+  else if (!S.seen) setRec('seen', null, { feedUpdated: file.updated, keys });
   else if (S.seen.feedUpdated !== file.updated && !(CHANGES = C.feedChanges(S.seen.keys, FEED)).length) setRec('seen', null, { feedUpdated: file.updated, keys });
   $('#lock').hidden = true; $('#boot').hidden = true; $('#nav').hidden = false;
-  show(ls('view') || 'home');
+  show(ls('view') || views()[0]);
   congrats();
   return true;
 }
@@ -798,14 +817,15 @@ async function joinPrompt(p) {
   if (SYNC) { alert('This device already syncs, so the sync part of that link was ignored. To switch, stop syncing in Settings first, then join from there.'); return; }
   try {
     const gc = C.gistClient(p.get('t') || ''), login = await gc.check();
-    if (!confirm(`Join sync with the GitHub account "${login}"?\n\nYour statuses, notes, CV text and identifiers would be stored, encrypted, in a secret gist (${p.get('g')}) of that account, and merged with what it holds.\n\nContinue only if "${login}" is your own GitHub account and you opened this link from your own device.`)) return;
+    if (!confirm(`Join sync with the GitHub account "${login}"?\n\nYour ${JR ? 'plan ticks and DSA progress' : 'statuses, notes, CV text and identifiers'} would be stored, encrypted, in a secret gist (${p.get('g')}) of that account, and merged with what it holds.\n\nContinue only if "${login}" is your own GitHub account and you opened this link from your own device.`)) return;
     await joinSync(code, p.get('g'), '', gc);
   } catch (e) { alert('Could not join: ' + e.message + '.'); return; }
   show('settings');
 }
 (async () => {
-  const h = link(location.hash), k = h.get('k');
+  const { k, j, p: h } = C.linkKey(location.hash);
   if (k) ls('k', k);
+  if (j) ls('j', j);
   if (VIEWS.includes(h.get('v'))) ls('view', h.get('v')); // #v=status from a notification
   if (location.hash) history.replaceState(null, '', location.pathname + location.search); // the key and token do not stay in the address bar
   S = Object.assign(C.emptyState(), await get('state'));
@@ -816,7 +836,7 @@ async function joinPrompt(p) {
     navigator.serviceWorker.addEventListener('message', e => { if (e.data && VIEWS.includes(e.data.v)) show(e.data.v); }); // a tapped notification
   }
   if (!await unlock()) return;
-  stInit();
+  if (!JR) stInit();
   await joinPrompt(h);
   round();
 })();

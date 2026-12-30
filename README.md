@@ -54,6 +54,9 @@ Not an official OCCaP service: always confirm dates in the OCCaP mail.
   of role.
 - **Season log:** what every update added. Closed companies, their JDs and pay stay on the site.
 
+Juniors get their own link (`#j=…`). It opens only the internship guide and DSA practice: no companies of this season, no
+pay, no JD text, no season log.
+
 ### Alarms and calendar
 - **Android:** tap **Add to Google Calendar** on an item, or import the exported `.ics` in Google Calendar
   (calendar.google.com → Settings → Import). Turn on notifications for that calendar in the Google Calendar app.
@@ -161,6 +164,11 @@ Everything below is for whoever maintains the site and its feed.
   fragment to a server; the app keeps the key on the device and removes it from the address bar (the browser's
   own history list may still hold the link as it was opened). Anyone with the link can read the feed and can
   forward the link, so the feed is "not public", not secret.
+- **The juniors' edition is a second file under a second key.** `juniorsFeed()` in `core.js` builds it from an allow-list
+  (guide, topic and skill counts, DSA list), so a field added to the feed later stays out until it is listed there. The
+  publisher seals it as `juniors.enc.json`, and stops if the two keys are equal, if either key opens the other file, or if
+  any text outside the past schedule names a company of this season. The one table with company names is the guide's past internship
+  schedule. Like the batch key, its link can be passed on, and it can be rotated alone.
 - **Personal data stays on the device** (IndexedDB, with a localStorage fallback) and leaves it only as
   ciphertext: in a backup file you export (PBKDF2-SHA256, 600,000 rounds, then AES-GCM), or, if live sync is on,
   as an AES-GCM file in a secret gist in the student's own GitHub account (see "Live sync" below).
@@ -205,8 +213,10 @@ Everything below is for whoever maintains the site and its feed.
 ```sh
 node test.mjs                       # no dependencies (also tests api/ and tools/status.mjs)
 node tools/publish.mjs --feed <feed.json> --check <checker.js>   # writes feed.enc.json (git-ignored), prints a local link
-npx -y serve -l 4400 .              # open the printed http://localhost:4400/#k=... link
+npx -y serve -l tcp://127.0.0.1:4400 .   # open the printed http://localhost:4400/#k=... link
 ```
+
+Keep the `127.0.0.1`: this folder holds the key files, and plain `-l 4400` would serve them to everyone on your network.
 
 After editing the CSS in `index.html`, `app.js`, `core.js` or anything in `vendor/`, run `node test.mjs --fix`
 to update the CSP and SRI hashes (the tests fail until you do).
@@ -217,6 +227,9 @@ to update the CSP and SRI hashes (the tests fail until you do).
 node tools/publish.mjs --feed <feed.json> --check <checker.js> --upload --site https://iisc-placement-helper.github.io
 ```
 
+- When the feed has a guide, the same command also publishes the juniors' edition. Its key is `.juniors-key` and its link is
+  saved in `JUNIORS_LINK.txt` (both git-ignored; written only when `--site` is an https address). `--new-juniors-key` replaces that key only: the old juniors' link stops
+  opening new versions, and the batch link is unaffected.
 - `--check` is required: a privacy checker of your own, run as `node <checker.js> <feed.json>` on exactly what
   will be encrypted; nothing is written unless it exits 0. Keep personal terms in that checker, not in this repo.
   The publisher also refuses feeds with email addresses, phone numbers or local file paths, and drops `*_raw` fields.

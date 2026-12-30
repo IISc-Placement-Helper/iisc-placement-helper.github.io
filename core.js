@@ -701,6 +701,40 @@ export function newWins(wins, seen) {
   return { fresh, ids: [...old, ...fresh.flatMap(x => x.ids)] };
 }
 
+/* ---------------------------------------------------------------- juniors' edition */
+// What the juniors' link opens: the internship guide, topic and skill counts, and the DSA list. It is built field by field from
+// an allow-list, never by deleting from the batch feed, so a field added to the feed later stays out until it is listed here.
+// No company list, dates, pay, JD text, interview reports or season log; topics carry a count instead of company slugs. The one
+// table with company names is the guide's past internship schedule: problems lose their "[Company Round 1]" tag, which comes from
+// seniors' interview reports. Returns null when the feed has no guide.
+export function juniorsFeed(feed) {
+  const g = feed && feed.guide;
+  if (!g) return null;
+  const s = v => String(v ?? ''), num = v => Number(v) || 0;
+  return {
+    edition: 'juniors', companies: [], jds: [], skills: [],
+    dsa: (feed.dsa || []).map(p => ({ problem: s(p.problem).replace(/\s*\[[^\]]*\]\s*$/, ''), topic: p.topic === 'Company Pattern' ? 'Asked in interviews' : s(p.topic), difficulty: s(p.difficulty), pattern: s(p.pattern) })),
+    guide: {
+      about: s(g.about), season_name: s(g.season_name),
+      facts: (g.facts || []).map(f => [s(f[0]), s(f[1])]), rules: (g.rules || []).map(s),
+      plan: (g.plan || []).map(b => ({ t: s(b.t), x: b.x.map(i => ({ id: s(i.id), t: s(i.j || i.t), v: i.v === 'dsa' ? 'dsa' : '' })) })),
+      season: (g.season || []).map(r => ({ c: s(r.c), s: s(r.s), td: s(r.td), tt: s(r.tt), tm: s(r.tm), id: s(r.id), im: s(r.im), g: r.g == null ? null : num(r.g) })),
+    },
+    topics: (feed.topics || []).map(t => ({ g: s(t.g), x: t.x.map(r => ({ t: s(r.t), n: topicN(r) })) })), topics_n: num(feed.topics_n),
+    demand: Object.fromEntries(Object.entries(feed.demand || {}).map(([k, d]) => [k, { n: num(d.n), x: d.x.map(([t, n]) => [s(t), num(n)]) }])),
+  };
+}
+export const topicN = r => r.c ? r.c.length : r.n || 0;
+// The views each edition shows. The batch edition (a feed without `edition`) has all of them.
+export const JUNIOR_VIEWS = ['guide', 'dsa', 'settings'];
+// The key and edition in a pasted link, a location.hash or a bare key: #k= opens the batch feed, #j= the juniors' edition.
+export function linkKey(text) {
+  const t = String(text || '').trim(), p = new URLSearchParams(t.includes('#') ? t.slice(t.indexOf('#') + 1) : t.includes('=') ? t : ''), ok = k => /^[\w-]{22}$/.test(k || '');
+  if (ok(p.get('k'))) return { k: p.get('k'), p };
+  if (ok(p.get('j'))) return { j: p.get('j'), p };
+  return ok(t) ? { bare: t, p } : { p };
+}
+
 /* ---------------------------------------------------------------- Guide: interview bank, internship plan */
 // Companies of the interview bank that match a search (every word, anywhere in the report), a kind ('intern' or 'ft') and,
 // if given, the slugs of a topic. With a search, each hit also carries up to three lines that contain it.

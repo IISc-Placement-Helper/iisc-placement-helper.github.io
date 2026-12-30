@@ -3,6 +3,9 @@
 // --check: a privacy checker run as `node <checker> <feed.json>` on exactly what will be
 //   encrypted; nothing is written unless it exits 0. Generic leak checks run here as well.
 // Key: --key, else .batch-key in the repo root (git-ignored; created on first run, --new-key rotates).
+// Juniors' edition: when the feed has a guide, core.js juniorsFeed() picks the internship guide, counts and the DSA list, and they are
+//   sealed as juniors.enc.json under a separate key (--juniors-key, else .juniors-key; --new-juniors-key rotates it alone). Its link
+//   (#j=...) goes to JUNIORS_LINK.txt (git-ignored), never to the screen, and only when --site is the https address people open.
 // Output: feed.enc.json in the repo root (git-ignored), which `npx serve` serves for local testing.
 // --upload [--repo owner/name] [--no-wait]: replace the `feed` release asset, re-run the Pages and Azure workflows, then wait
 //   until the Pages run succeeds (re-running it on failure) and --site serves the new feed (GitHub
@@ -12,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { join, dirname, basename } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { sealFeed, openFeed, newBatchKey, TRACKS } from '../core.js';
+import { sealFeed, openFeed, newBatchKey, juniorsFeed, TRACKS } from '../core.js';
 import { github } from './release.mjs';
 import { secretFile } from './secrets.mjs';
 
@@ -66,6 +69,34 @@ if (JSON.stringify(await openFeed(key, file)) !== JSON.stringify(feed)) die('rou
 writeFileSync(out, JSON.stringify(file));
 console.log(`${basename(out)}: ${cos.length} entries, ${feed.jds.length} JDs, ${feed.dsa.length} DSA problems; ${(JSON.stringify(file).length / 1024).toFixed(0)} KB encrypted; updated ${file.updated}`);
 
+// The juniors' edition: other people get this link, so it must open nothing else, and it must hold nothing about this season's companies.
+const junior = juniorsFeed(feed);
+let jrFile, jrOut, jrKey;
+if (junior) {
+  const jf = join(ROOT, '.juniors-key');
+  if (!opt('juniors-key') && flag('new-juniors-key') && existsSync(jf)) unlinkSync(jf);
+  jrKey = opt('juniors-key') || secretFile(jf, newBatchKey, "New juniors' key saved in .juniors-key (git-ignored).");
+  if (jrKey === key) die("the juniors' key is the batch key: they must differ");
+  if (junior.companies.length || junior.jds.length || ['comp', 'jd_docs', 'interviews', 'log', 'skills'].some(k => (junior[k] || []).length)) die("the juniors' edition holds batch data");
+  // Every text except the past schedule, checked string by string. Capitals may differ ("ACME", "AcMe"), but an all-lower-case word is the
+  // ordinary word ("target companies"), unless the company writes itself that way.
+  const strings = v => typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => [...Array.isArray(v) ? [] : [k], ...strings(x)]) : [];
+  const { season, ...text } = junior.guide, words = strings([text, junior.topics, junior.demand, junior.dsa]);
+  const named = cos.filter(({ company: n }) => {
+    const re = new RegExp(`(?<![\\w-])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'gi');
+    return n.length > 1 && words.some(w => (w.match(re) || []).some(m => m === n || m !== m.toLowerCase()));
+  });
+  if (named.length) die("the juniors' edition names companies of this season: " + named.map(c => c.company).join(', '));
+  jrOut = opt('juniors-out') || join(dirname(out), 'juniors.enc.json');
+  jrFile = await sealFeed(jrKey, junior, file.updated);
+  if (JSON.stringify(await openFeed(jrKey, jrFile)) !== JSON.stringify(junior)) die("juniors' round trip failed");
+  for (const [k, f, what] of [[jrKey, file, "the juniors' key opens the batch feed"], [key, jrFile, "the batch key opens the juniors' file"]]) {
+    if (await openFeed(k, f).then(() => true, () => false)) die(what);
+  }
+  writeFileSync(jrOut, JSON.stringify(jrFile));
+  console.log(`${basename(jrOut)}: guide, ${junior.dsa.length} DSA problems; ${(JSON.stringify(jrFile).length / 1024).toFixed(0)} KB encrypted under its own key`);
+}
+
 const site = (opt('site') || 'http://localhost:4400').replace(/\/+$/, '');
 if (flag('upload')) {
   if (basename(out) !== 'feed.enc.json') die('--upload needs the default output name');
@@ -73,6 +104,7 @@ if (flag('upload')) {
     const gh = github(ROOT, opt('repo'));
     await gh.replaceAsset('feed', 'feed.enc.json', { name: 'Encrypted feed', body: 'AES-GCM ciphertext of the batch feed; the key is only in the shared link.' },
       readFileSync(out), 'application/json');
+    if (jrFile) await gh.replaceAsset('feed', 'juniors.enc.json', { name: 'Encrypted feed', body: '' }, readFileSync(jrOut), 'application/json');
     const since = Date.now();
     await gh.dispatch('pages.yml');
     await gh.dispatch('swa.yml'); // the Azure copy of the site carries the feed too (skipped until it is set up)
@@ -82,14 +114,20 @@ if (flag('upload')) {
     if (!flag('no-wait') && /^https:/.test(site)) {
       const result = await gh.waitRun('pages.yml', since, { log: m => console.log('  ' + m) });
       if (result !== 'success') die(`NOT LIVE: the Pages run ended "${result}"; see https://github.com/${gh.repo}/actions`);
-      let live;
-      for (let i = 0; i < 30 && live !== file.updated; i++) {
-        if (i) await new Promise(r => setTimeout(r, 10000));
-        try { live = (await (await fetch(`${site}/feed.enc.json?v=${Date.now()}`, { cache: 'no-store' })).json()).updated; } catch { live = undefined; }
+      for (const name of ['feed.enc.json', ...jrFile ? ['juniors.enc.json'] : []]) {
+        let live;
+        for (let i = 0; i < 30 && live !== file.updated; i++) {
+          if (i) await new Promise(r => setTimeout(r, 10000));
+          try { live = (await (await fetch(`${site}/${name}?v=${Date.now()}`, { cache: 'no-store' })).json()).updated; } catch { live = undefined; }
+        }
+        if (live !== file.updated) die(`NOT LIVE: the Pages run succeeded but ${site} still serves the ${name} updated ${live}`);
+        console.log(name === 'feed.enc.json' ? `Live: ${site} serves the feed updated ${live}.` : `Live: the juniors' edition too.`);
       }
-      if (live !== file.updated) die(`NOT LIVE: the Pages run succeeded but ${site} still serves the feed updated ${live}`);
-      console.log(`Live: ${site} serves the feed updated ${live}.`);
     }
   } catch (e) { die(e.message); }
+}
+if (jrFile && !opt('juniors-key') && /^https:/.test(site)) {
+  writeFileSync(join(ROOT, 'JUNIORS_LINK.txt'), `${site}/#j=${jrKey}\n`, { mode: 0o600 });
+  console.log("Juniors' link: saved in JUNIORS_LINK.txt (git-ignored).");
 }
 console.log('Batch link: ' + site + '/#k=' + key);

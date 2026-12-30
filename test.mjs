@@ -854,3 +854,84 @@ test('guide: interview bank search, kinds and topics; plan ticks merge like othe
   assert.deepEqual(A.planProgress(plan, A.merge(one, two).todo), { done: 1, all: 2 }, 'the later tick wins');
   assert.deepEqual(A.planProgress(plan, undefined), { done: 0, all: 2 });
 });
+
+/* ---------------------------------------------------------------- juniors' edition */
+const GUIDE_FEED = () => Object.assign({}, FEED, {
+  comp: [{ slug: 'acme', company: 'Acme', roles: [{ role: 'HPC', ctc: '99.99 L', ctc_l: 99.99 }] }], jds: [{ id: 'acme::HPC', label: 'Acme - HPC', text: 'SECRET-JD-TEXT' }],
+  jd_docs: [{ slug: 'acme', company: 'Acme', file: 'jaf', text: 'SECRET-JAF-TEXT' }], interviews: [{ slug: 'acme', company: 'Acme', roles: [], secs: [{ t: 'Process', x: ['SECRET-REPORT'] }] }],
+  log: [{ d: '2026-12-01', new: ['Acme'] }], log_before: 3, skills: ['SECRET-SKILL'], future_field: 'SECRET-FUTURE',
+  dsa: [{ problem: 'Two Sum', topic: 'Arrays', difficulty: 'Easy', pattern: 'Hashing', note: 'SECRET-DSA' }, { problem: 'Meeting Rooms (LeetCode) [Acme Round 1]', topic: 'Company Pattern', difficulty: 'Easy', pattern: 'Intervals' }],
+  guide: { about: 'About', season_name: 'Feb 2025', facts: [['T', 'x', 'SECRET-FACT']], rules: ['r'], extra: 'SECRET-GUIDE',
+    plan: [{ t: 'Week', x: [{ id: 'jd1', t: 'Read JDs here', v: 'jds', j: 'Read JDs elsewhere' }, { id: 'd', t: 'Practise', v: 'dsa' }, { id: 'n', t: 'Note', v: '' }] }],
+    season: [{ c: 'PastCo', s: 'Slot 1', td: '2025-02-06', tt: '', tm: '', id: '', im: '', g: 6, who: 'SECRET-ROW' }, { c: 'NoGap', g: null }] },
+  topics: [{ g: 'ML', x: [{ t: 'Attention', c: ['acme', 'other'] }] }], topics_n: 42, demand: { all: { n: 9, x: [['Python', 5]], names: 'SECRET-DEMAND' } } });
+
+test("juniors' edition: an allow-list, with nothing about this season's companies", () => {
+  const j = A.juniorsFeed(GUIDE_FEED()), s = JSON.stringify(j);
+  assert.doesNotMatch(s, /SECRET|Acme|acme|99\.99|2026-/, 'no company, pay, JD, report, log or unknown field');
+  assert.deepEqual(Object.keys(j).sort(), ['companies', 'demand', 'dsa', 'edition', 'guide', 'jds', 'skills', 'topics', 'topics_n']);
+  assert.deepEqual([j.companies, j.jds, j.skills], [[], [], []]);
+  assert.deepEqual(j.topics, [{ g: 'ML', x: [{ t: 'Attention', n: 2 }] }], 'a count, not the companies');
+  assert.deepEqual(j.dsa.map(p => [p.problem, p.topic]), [['Two Sum', 'Arrays'], ['Meeting Rooms (LeetCode)', 'Asked in interviews']], 'the company and round tag goes, the problem stays');
+  assert.equal(A.topicN({ c: ['a', 'b'] }), 2); assert.equal(A.topicN({ n: 7 }), 7);
+  assert.deepEqual(j.guide.plan[0].x, [{ id: 'jd1', t: 'Read JDs elsewhere', v: '' }, { id: 'd', t: 'Practise', v: 'dsa' }, { id: 'n', t: 'Note', v: '' }], 'own wording; links only to views that exist');
+  assert.equal(j.guide.season[0].c, 'PastCo'); assert.equal(j.guide.season[1].g, null, 'an unknown gap stays unknown');
+  assert.equal(A.juniorsFeed(FEED), null, 'no guide, no edition'); assert.equal(A.juniorsFeed(null), null);
+  const html = rd('index.html').toString();
+  for (const v of A.JUNIOR_VIEWS) assert.ok(html.includes(`<button data-v="${v}"`) && html.includes(`id="v-${v}"`), v);
+});
+
+test('links: #k= is the batch feed, #j= the juniors\' edition, a bare key is undecided', () => {
+  const a = 'A'.repeat(22), b = 'b_-4567890123456789012';
+  assert.equal(b.length, 22);
+  assert.equal(A.linkKey('https://x.io/#k=' + a).k, a); assert.equal(A.linkKey('#j=' + b).j, b); assert.equal(A.linkKey('#j=' + b).k, undefined);
+  assert.equal(A.linkKey(`  https://x.io/?s=1#k=${a}&sync=Q&g=1&t=z `).p.get('sync'), 'Q', 'pairing parts survive');
+  assert.deepEqual([A.linkKey(`#k=${a}&j=${b}`).k, A.linkKey(`#k=${a}&j=${b}`).j], [a, undefined], 'the batch key wins');
+  assert.equal(A.linkKey(a).bare, a); assert.equal(A.linkKey('j=' + b).j, b);
+  for (const x of ['', null, '#v=status', 'https://x.io/', '#k=short', 'hello there']) { const r = A.linkKey(x); assert.ok(!r.k && !r.j && !r.bare, String(x)); }
+  assert.equal(A.linkKey('#v=status').p.get('v'), 'status');
+});
+
+test("publish: the juniors' edition has its own key, and neither key opens the other file", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hq-jr-')), w = (f, s) => { writeFileSync(join(dir, f), s); return join(dir, f); };
+  const ok = w('ok.cjs', 'process.exit(0)'), key = A.newBatchKey(), jk = A.newBatchKey(), out = join(dir, 'feed.enc.json'), jout = join(dir, 'juniors.enc.json');
+  const run = (feed, j = jk) => spawnSync(process.execPath, [join(ROOT, 'tools/publish.mjs'), '--key', key, '--juniors-key', j, '--out', out, '--feed', w('in.json', JSON.stringify(feed)), '--check', ok], { encoding: 'utf8' });
+  const r = run(GUIDE_FEED());
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!r.stdout.includes(jk), "the juniors' key is not printed");
+  const rd2 = f => JSON.parse(readFileSync(f, 'utf8'));
+  assert.deepEqual(await A.openFeed(jk, rd2(jout)), A.juniorsFeed(GUIDE_FEED()));
+  assert.equal((await A.openFeed(key, rd2(out))).comp.length, 1);
+  await assert.rejects(A.openFeed(jk, rd2(out)), 'juniors cannot open the batch feed');
+  await assert.rejects(A.openFeed(key, rd2(jout)));
+  assert.match(run(GUIDE_FEED(), key).stderr, /must differ/, 'one key for both is refused');
+  const said = f => { const g = GUIDE_FEED(); f(g); return run(g); };
+  for (const t of ['Acme asked for a bond', 'First line\nAcme asked', 'Tab\tAcme', 'ACME visited', 'We met aCme.']) assert.match(said(g => { g.guide.rules = [t]; }).stderr, /names companies of this season: Acme/, t);
+  assert.match(said(g => { g.dsa[0].problem = 'Acme warm-up'; }).stderr, /this season: Acme/, 'the DSA list is checked too');
+  assert.match(said(g => { g.topics[0].x[0].t = 'Why Acme'; }).stderr, /this season: Acme/, 'and the topic names');
+  assert.equal(said(g => { g.guide.rules = ['reach your acme; Acme-like and Acmes are other words']; }).status, 0, 'an ordinary word is not a company');
+  assert.ok(!existsSync(join(ROOT, 'JUNIORS_LINK.txt')) || !readFileSync(join(ROOT, 'JUNIORS_LINK.txt'), 'utf8').includes(jk), 'a test key never becomes the saved link');
+});
+
+test("publish: the juniors' link is saved only for the https address people open", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hq-jl-')), w = (f, s) => { writeFileSync(join(dir, f), s); return join(dir, f); }, link = join(dir, 'JUNIORS_LINK.txt');
+  mkdirSync(join(dir, 'tools'));
+  for (const f of ['core.js', 'package.json', 'tools/publish.mjs', 'tools/release.mjs', 'tools/secrets.mjs']) if (existsSync(join(ROOT, f))) w(f, readFileSync(join(ROOT, f)));
+  const run = (...a) => spawnSync(process.execPath, [join(dir, 'tools/publish.mjs'), '--feed', w('in.json', JSON.stringify(GUIDE_FEED())), '--check', w('ok.cjs', 'process.exit(0)'), ...a], { encoding: 'utf8' });
+  const a = run(); assert.equal(a.status, 0, a.stderr); assert.ok(!existsSync(link), 'a local run saves no link');
+  const b = run('--site', 'https://x.example/'); assert.equal(b.status, 0, b.stderr);
+  const saved = readFileSync(link, 'utf8'); assert.match(saved, /^https:\/\/x\.example\/#j=[\w-]{22}\n$/); assert.ok(!b.stdout.includes(A.linkKey(saved).j), 'and does not print it');
+  assert.equal(run().status, 0); assert.equal(readFileSync(link, 'utf8'), saved, 'a later local run leaves it alone');
+});
+
+test("service worker: both feeds are network-first, so an update is never hidden by the cache", async () => {
+  const on = {};
+  vm.runInNewContext(rd('sw.js').toString(), { self: { addEventListener: (t, f) => { on[t] = f; } }, location: new URL('https://hq.example.net/sw.js'), URL,
+    caches: { match: async () => 'stale', open: async () => ({ put() {}, addAll: async () => {} }) }, fetch: async () => ({ ok: false, fresh: true }) });
+  const go = path => new Promise(res => on.fetch({ request: { method: 'GET', url: 'https://hq.example.net' + path, mode: 'cors' }, respondWith: p => res(p) }));
+  for (const p of ['/feed.enc.json', '/juniors.enc.json']) assert.equal((await go(p)).fresh, true, p);
+  assert.equal(await go('/app.js'), 'stale', 'the shell stays cache-first');
+  const R = JSON.parse(rd('staticwebapp.config.json')).routes; for (const f of ['feed', 'juniors']) assert.equal(R.find(r => r.route === `/${f}.enc.json`).headers['cache-control'], 'no-cache');
+  for (const y of ['pages', 'swa']) assert.match(rd(`.github/workflows/${y}.yml`).toString(), /--pattern feed\.enc\.json --pattern juniors\.enc\.json/, y + ' ships both');
+  assert.match(rd('.gitignore').toString(), /^\.juniors-key$/m); assert.match(rd('.gitignore').toString(), /^juniors\.enc\.json$/m); assert.match(rd('.gitignore').toString(), /^JUNIORS_LINK\.txt$/m);
+});
